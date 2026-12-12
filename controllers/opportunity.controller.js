@@ -1,5 +1,8 @@
 
-import { getAllOpportunities } from '../models/opportunity.model.js';
+import {
+  getAllOpportunities,
+  getOpportunityById,
+} from '../models/opportunity.model.js';
 
 export const fetchOpportunities = async (req, res) => {
   try {
@@ -35,6 +38,34 @@ export const fetchOpportunities = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Failed to fetch opportunities.',
+    });
+  }
+};
+
+
+export const fetchOpportunityById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const opportunity = await getOpportunityById(id);
+
+    if (!opportunity) {
+      return res.status(404).json({
+        success: false,
+        message: 'Opportunity not found.',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: opportunity,
+    });
+  } catch (error) {
+    console.error('Error fetching opportunity:', error.message);
+
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch opportunity.',
     });
   }
 };

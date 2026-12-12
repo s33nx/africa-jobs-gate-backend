@@ -4,6 +4,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import categoryRoutes from './routes/category.routes.js';
 import opportunityRoutes from './routes/opportunity.routes.js';
+import authRoutes from './routes/auth.routes.js';
 
 dotenv.config();
 
@@ -16,6 +17,7 @@ app.use(express.json());
 // Routes
 app.use('/api/categories', categoryRoutes);
 app.use('/api/opportunities', opportunityRoutes);
+app.use('/api/auth', authRoutes);
 
 // Test database connection
 pool.query('SELECT NOW()', (err, res) => {

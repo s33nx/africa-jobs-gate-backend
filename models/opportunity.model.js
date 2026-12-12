@@ -64,3 +64,30 @@ export const getAllOpportunities = async (
     total,
   };
 };
+
+
+export const getOpportunityById = async (id) => {
+  const result = await pool.query(
+    `
+      SELECT
+        opportunities.*,
+        categories.name AS category_name,
+        categories.slug AS category_slug,
+        users.full_name AS employer_name,
+        employer_profiles.company_name,
+        employer_profiles.logo_url AS company_logo
+      FROM opportunities
+      INNER JOIN categories
+        ON opportunities.category_id = categories.id
+      INNER JOIN users
+        ON opportunities.employer_id = users.id
+      LEFT JOIN employer_profiles
+        ON users.id = employer_profiles.user_id
+      WHERE opportunities.id = $1
+        AND opportunities.status = 'approved'
+    `,
+    [id]
+  );
+
+  return result.rows[0];
+};
