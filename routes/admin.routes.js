@@ -13,7 +13,13 @@ import {
   fetchConsultingEnquiries,
   changeConsultingEnquiryStatus,
   fetchAdminDashboardStats,
+  fetchAdminAnalytics,
   fetchAllApplications,
+  fetchAllReports,
+  fetchAdminCategories,
+  createAdminCategory,
+  updateAdminCategory,
+  changeAdminCategoryStatus,
 } from '../controllers/admin.controller.js';
 
 import { protect } from '../middleware/auth.middleware.js';
@@ -66,7 +72,19 @@ router.patch('/consulting-enquiries/:id/status', changeConsultingEnquiryStatus);
 // Get admin dashboard statistics
 router.get('/dashboard/stats', fetchAdminDashboardStats);
 
+// Get admin analytics time series and category breakdowns
+router.get('/analytics', fetchAdminAnalytics);
+
 // Get all applications with optional status filtering and pagination
 router.get('/applications', fetchAllApplications);
+
+// Get reports with optional filters and pagination
+router.get('/reports', fetchAllReports);
+
+// Category management
+router.get('/categories', fetchAdminCategories);
+router.post('/categories', createAdminCategory);
+router.patch('/categories/:id', updateAdminCategory);
+router.patch('/categories/:id/status', changeAdminCategoryStatus);
 
 export default router;

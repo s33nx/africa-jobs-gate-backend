@@ -354,6 +354,92 @@ export const getAdminDashboardStats = async () => {
 
   return result.rows[0];
 };
+
+export const getAdminAnalytics = async (rangeMonths = 6) => {
+  const [userGrowthResult, opportunityActivityResult, applicationsByCategoryResult] =
+    await Promise.all([
+      pool.query(`
+        WITH params AS (
+          SELECT
+            date_trunc('month', CURRENT_TIMESTAMP)
+            - (($1::int - 1) * INTERVAL '1 month') AS start_at
+        ),
+        months AS (
+          SELECT generate_series(
+            params.start_at,
+            date_trunc('month', CURRENT_TIMESTAMP),
+            INTERVAL '1 month'
+          ) AS month_start
+          FROM params
+        )
+        SELECT
+          TO_CHAR(months.month_start, 'Mon') AS month,
+          (
+            SELECT COUNT(*)::int
+            FROM users
+            WHERE users.created_at < months.month_start + INTERVAL '1 month'
+          ) AS users
+        FROM months
+        ORDER BY months.month_start ASC
+      `, [rangeMonths]),
+      pool.query(`
+        WITH params AS (
+          SELECT
+            date_trunc('month', CURRENT_TIMESTAMP)
+            - (($1::int - 1) * INTERVAL '1 month') AS start_at
+        ),
+        weeks AS (
+          SELECT generate_series(
+            date_trunc('week', params.start_at),
+            date_trunc('week', CURRENT_TIMESTAMP),
+            INTERVAL '1 week'
+          ) AS week_start
+          FROM params
+        )
+        SELECT
+          TO_CHAR(weeks.week_start, 'Mon DD') AS week,
+          COUNT(opportunities.id) FILTER (
+            WHERE opportunities.status = 'approved'
+          )::int AS approved,
+          COUNT(opportunities.id) FILTER (
+            WHERE opportunities.status = 'pending'
+          )::int AS pending
+        FROM weeks
+        CROSS JOIN params
+        LEFT JOIN opportunities
+          ON opportunities.created_at >= GREATEST(weeks.week_start, params.start_at)
+          AND opportunities.created_at < LEAST(
+            weeks.week_start + INTERVAL '1 week',
+            CURRENT_TIMESTAMP
+          )
+          AND opportunities.status IN ('approved', 'pending')
+        GROUP BY weeks.week_start
+        ORDER BY weeks.week_start ASC
+      `, [rangeMonths]),
+      pool.query(`
+        SELECT
+          categories.name AS category,
+          COUNT(applications.id)::int AS applications
+        FROM categories
+        INNER JOIN opportunities
+          ON opportunities.category_id = categories.id
+        INNER JOIN applications
+          ON applications.opportunity_id = opportunities.id
+        WHERE applications.applied_at >= date_trunc('month', CURRENT_TIMESTAMP)
+          - (($1::int - 1) * INTERVAL '1 month')
+          AND applications.applied_at <= CURRENT_TIMESTAMP
+        GROUP BY categories.id, categories.name
+        ORDER BY applications DESC, categories.name ASC
+      `, [rangeMonths]),
+    ]);
+
+  return {
+    userGrowth: userGrowthResult.rows,
+    opportunityActivity: opportunityActivityResult.rows,
+    applicationsByCategory: applicationsByCategoryResult.rows,
+  };
+};
+
 export const getAllApplications = async (
   status,
   page = 1,
@@ -412,6 +498,73 @@ export const getAllApplications = async (
 
   return {
     applications: result.rows,
+    total: Number(countResult.rows[0].count),
+  };
+};
+
+export const getAllReports = async (
+  status,
+  targetType,
+  search,
+  page = 1,
+  limit = 10
+) => {
+  const offset = (page - 1) * limit;
+  const values = [status, targetType, search];
+  const filters = `
+    WHERE ($1::text IS NULL OR reports.status = $1)
+      AND ($2::text IS NULL OR reports.target_type = $2)
+      AND (
+        $3::text IS NULL
+        OR CONCAT('RPT-', reports.report_number) ILIKE '%' || $3 || '%'
+        OR reports.reason ILIKE '%' || $3 || '%'
+        OR reports.target_id::text ILIKE '%' || $3 || '%'
+        OR target_users.full_name ILIKE '%' || $3 || '%'
+        OR target_opportunities.title ILIKE '%' || $3 || '%'
+      )
+  `;
+
+  const joins = `
+    LEFT JOIN users AS target_users
+      ON reports.target_type = 'user'
+      AND reports.target_id = target_users.id
+    LEFT JOIN opportunities AS target_opportunities
+      ON reports.target_type = 'opportunity'
+      AND reports.target_id = target_opportunities.id
+  `;
+
+  const countResult = await pool.query(
+    `
+      SELECT COUNT(*)
+      FROM reports
+      ${joins}
+      ${filters}
+    `,
+    values
+  );
+
+  const result = await pool.query(
+    `
+      SELECT
+        reports.id,
+        CONCAT('RPT-', reports.report_number) AS report_code,
+        reports.status,
+        reports.target_type,
+        reports.target_id,
+        COALESCE(target_users.full_name, target_opportunities.title) AS target_name,
+        reports.reason,
+        reports.reported_at
+      FROM reports
+      ${joins}
+      ${filters}
+      ORDER BY reports.reported_at DESC
+      LIMIT $4 OFFSET $5
+    `,
+    [...values, limit, offset]
+  );
+
+  return {
+    reports: result.rows,
     total: Number(countResult.rows[0].count),
   };
 };
