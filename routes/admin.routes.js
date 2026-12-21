@@ -13,6 +13,7 @@ import {
   fetchConsultingEnquiries,
   changeConsultingEnquiryStatus,
   fetchAdminDashboardStats,
+  fetchAllApplications,
 } from '../controllers/admin.controller.js';
 
 import { protect } from '../middleware/auth.middleware.js';
@@ -64,5 +65,8 @@ router.patch('/consulting-enquiries/:id/status', changeConsultingEnquiryStatus);
 
 // Get admin dashboard statistics
 router.get('/dashboard/stats', fetchAdminDashboardStats);
+
+// Get all applications with optional status filtering and pagination
+router.get('/applications', fetchAllApplications);
 
 export default router;

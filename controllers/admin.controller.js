@@ -11,6 +11,7 @@ import {
   getAllConsultingEnquiries,
   updateConsultingEnquiryStatus,
   getAdminDashboardStats,
+  getAllApplications,
 } from '../models/admin.model.js';
 
 export const fetchPendingOpportunities = async (req, res) => {
@@ -441,3 +442,56 @@ export const fetchAdminDashboardStats = async (req, res) => {
   }
 };
 
+export const fetchAllApplications = async (req, res) => {
+  try {
+    const { status } = req.query;
+
+    const allowedStatuses = [
+      'submitted',
+      'under_review',
+      'shortlisted',
+      'rejected',
+      'accepted',
+    ];
+
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid application status.',
+      });
+    }
+
+    const page = Math.max(
+      1,
+      parseInt(req.query.page, 10) || 1
+    );
+
+    const limit = Math.min(
+      50,
+      Math.max(1, parseInt(req.query.limit, 10) || 10)
+    );
+
+    const { applications, total } = await getAllApplications(
+      status || null,
+      page,
+      limit
+    );
+
+    res.status(200).json({
+      success: true,
+      count: applications.length,
+      total,
+      currentPage: page,
+      totalPages: Math.ceil(total / limit),
+      limit,
+      data: applications,
+    });
+  } catch (error) {
+    console.error('Error fetching applications:', error.message);
+
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch applications.',
+    });
+  }
+};
