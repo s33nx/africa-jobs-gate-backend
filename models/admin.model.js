@@ -354,3 +354,64 @@ export const getAdminDashboardStats = async () => {
 
   return result.rows[0];
 };
+export const getAllApplications = async (
+  status,
+  page = 1,
+  limit = 10
+) => {
+  const offset = (page - 1) * limit;
+
+  const countResult = await pool.query(
+    `
+      SELECT COUNT(*)
+      FROM applications
+      WHERE ($1::text IS NULL OR status = $1)
+    `,
+    [status]
+  );
+
+  const result = await pool.query(
+    `
+      SELECT
+        applications.id,
+        applications.status,
+        applications.cover_letter,
+        applications.cv_url,
+        applications.applied_at,
+        applications.updated_at,
+
+        users.id AS applicant_id,
+        users.full_name AS applicant_name,
+        users.email AS applicant_email,
+
+        opportunities.id AS opportunity_id,
+        opportunities.title AS opportunity_title,
+        opportunities.location AS opportunity_location,
+
+        employer_profiles.company_name
+
+      FROM applications
+
+      INNER JOIN users
+        ON applications.job_seeker_id = users.id
+
+      INNER JOIN opportunities
+        ON applications.opportunity_id = opportunities.id
+
+      LEFT JOIN employer_profiles
+        ON opportunities.employer_id = employer_profiles.user_id
+
+      WHERE ($1::text IS NULL OR applications.status = $1)
+
+      ORDER BY applications.applied_at DESC
+
+      LIMIT $2 OFFSET $3
+    `,
+    [status, limit, offset]
+  );
+
+  return {
+    applications: result.rows,
+    total: Number(countResult.rows[0].count),
+  };
+};

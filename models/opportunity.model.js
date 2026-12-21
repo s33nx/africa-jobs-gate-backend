@@ -11,6 +11,10 @@ export const getAllOpportunities = async (
     FROM opportunities
     INNER JOIN categories
       ON opportunities.category_id = categories.id
+    LEFT JOIN users
+      ON opportunities.employer_id = users.id
+    LEFT JOIN employer_profiles
+      ON users.id = employer_profiles.user_id
     WHERE opportunities.status = 'approved'
   `;
 
@@ -46,7 +50,10 @@ export const getAllOpportunities = async (
     SELECT
       opportunities.*,
       categories.name AS category_name,
-      categories.slug AS category_slug
+      categories.slug AS category_slug,
+      users.full_name AS employer_name,
+      employer_profiles.company_name,
+      employer_profiles.logo_url AS company_logo
     ${query}
     ORDER BY opportunities.created_at DESC
     LIMIT $${values.length + 1}
